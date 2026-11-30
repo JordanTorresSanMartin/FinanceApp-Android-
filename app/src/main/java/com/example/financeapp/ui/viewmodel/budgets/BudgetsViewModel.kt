@@ -3,6 +3,8 @@ package com.example.financeapp.ui.viewmodel.budgets
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.financeapp.data.model.TxType
+import com.example.financeapp.domain.expenseOnlyIds
+import com.example.financeapp.domain.spendAmount
 import com.example.financeapp.domain.budgetStatus
 import com.example.financeapp.domain.repository.FinanceRepository
 import com.example.financeapp.util.friendlyError
@@ -69,13 +71,17 @@ class BudgetsViewModel @Inject constructor(
             try {
                 // coroutineScope: si una consulta falla, el error llega al catch en vez de tumbar la app.
                 val items = coroutineScope {
-                    val catsD = async { repository.getCategories().filter { it.type == TxType.GASTO || it.type == "ambos" } }
+                    val catsD = async { repository.getCategories() }
                     val budgetsD = async { repository.getBudgetsForMonth(year, month) }
-                    val expensesD = async { repository.getTransactionsByMonth(year, month).filter { it.type == TxType.GASTO } }
+                    val txsD = async { repository.getTransactionsByMonth(year, month) }
                     val budgets = budgetsD.await().associateBy { it.categoryId }
-                    val spentByCat = expensesD.await().groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+                    val allCats = catsD.await()
+                    val expenseOnly = allCats.expenseOnlyIds()
+                    // Gastos menos reembolsos (ingresos en categorías de gasto).
+                    val spentByCat = txsD.await().mapNotNull { t -> t.spendAmount(expenseOnly)?.let { t.categoryId to it } }
+                        .groupBy({ it.first }, { it.second }).mapValues { (_, l) -> l.sum().coerceAtLeast(0.0) }
 
-                    catsD.await().mapNotNull { cat ->
+                    allCats.filter { it.type == TxType.GASTO || it.type == "ambos" }.mapNotNull { cat ->
                         val id = cat.id ?: return@mapNotNull null
                         val budgetAmount = budgets[id]?.amount ?: 0.0
                         val spent = spentByCat[id] ?: 0.0

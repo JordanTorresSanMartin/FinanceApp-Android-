@@ -3,6 +3,8 @@ package com.example.financeapp.ui.viewmodel.analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.financeapp.data.model.TxType
+import com.example.financeapp.domain.expenseOnlyIds
+import com.example.financeapp.domain.spendAmount
 import com.example.financeapp.domain.repository.FinanceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,10 +73,13 @@ class AnalyticsViewModel @Inject constructor(
             val month = _uiState.value.currentMonth
             _uiState.value = _uiState.value.copy(error = null)
             try {
-                val txs = repository.getTransactionsByMonth(year, month).filter { it.type == TxType.GASTO }
+                val expenseOnly = runCatching { repository.getCategories() }.getOrDefault(emptyList()).expenseOnlyIds()
+                // Gastos + reembolsos (ingresos en categorías de gasto, con monto negativo).
+                val txs = repository.getTransactionsByMonth(year, month)
+                    .mapNotNull { t -> t.spendAmount(expenseOnly)?.let { t.copy(amount = it) } }
                 val budgets = repository.getBudgetsForMonth(year, month)
 
-                val grouped = txs.groupBy { it.categoryId ?: "sin" }
+                val grouped = txs.groupBy { it.categoryId ?: "sin" }.filterValues { l -> l.sumOf { it.amount } > 0 }
                 var sum = 0.0
                 var paletteIndex = 0
                 val stats = grouped.map { (id, list) ->

@@ -54,10 +54,9 @@ fun InstallmentPlan.status(today: LocalDate = LocalDate.now()): CuotaStatus {
     if (isDone) return CuotaStatus(CuotaState.TERMINADA, "¡Pagada completa!")
     val month = YearMonth.from(today)
     val mes = today.format(monthName)
-    if (payments.any { runCatching { YearMonth.from(LocalDate.parse(it)) == month }.getOrDefault(false) }) {
-        val next = dueDay?.let { " · próxima ${dueIn(month.plusMonths(1), it).format(dayMonth)}" } ?: ""
-        return CuotaStatus(CuotaState.PAGADA_MES, "Cuota de $mes pagada$next")
-    }
+    val next = dueDay?.let { " · próxima ${dueIn(month.plusMonths(1), it).format(dayMonth)}" } ?: ""
+    if (paymentsIn(month) > 0) return CuotaStatus(CuotaState.PAGADA_MES, "Cuota de $mes pagada$next")
+    if (paidInAdvance(month)) return CuotaStatus(CuotaState.PAGADA_MES, "Cuota de $mes pagada por adelantado$next")
     val day = dueDay ?: return CuotaStatus(CuotaState.PENDIENTE, "Cuota de $mes pendiente")
     var due = dueIn(month, day)
     // Agregada después del vencimiento de este mes: el seguimiento parte el mes siguiente.
@@ -74,6 +73,31 @@ fun InstallmentPlan.status(today: LocalDate = LocalDate.now()): CuotaStatus {
 }
 
 fun InstallmentPlan.paidToday(today: LocalDate = LocalDate.now()): Boolean = payments.lastOrNull() == today.toString()
+
+private fun InstallmentPlan.paymentsIn(m: YearMonth): Int =
+    payments.count { runCatching { YearMonth.from(LocalDate.parse(it)) == m }.getOrDefault(false) }
+
+/**
+ * Meses que la app no cobra: antes de agregar la compra (los cubren las "ya pagadas"), el mes en que
+ * se agregó si ya había pasado su vencimiento, o, sin día de vencimiento, si ya traía cuotas pagadas.
+ */
+private fun InstallmentPlan.notCharged(m: YearMonth): Boolean {
+    val created = runCatching { LocalDate.parse(createdOn) }.getOrNull() ?: return false
+    val cm = YearMonth.from(created)
+    if (m.isBefore(cm)) return true
+    if (m != cm) return false
+    return if (dueDay != null) created.isAfter(dueIn(m, dueDay)) else paidBefore > 0
+}
+
+/** Pagos de [m] que ese mes no necesitaba (ej. pagaste en noviembre la cuota que vence el 1 de diciembre). */
+private fun InstallmentPlan.surplus(m: YearMonth, depth: Int): Int {
+    val needsOne = !(notCharged(m) || (depth > 0 && surplus(m.minusMonths(1), depth - 1) > 0))
+    return paymentsIn(m) - if (needsOne) 1 else 0
+}
+
+/** [m] no tiene pago propio pero lo cubre un pago adelantado del mes anterior. */
+internal fun InstallmentPlan.paidInAdvance(m: YearMonth): Boolean =
+    paymentsIn(m) == 0 && surplus(m.minusMonths(1), 2) > 0
 
 /**
  * Orden estable por día de vencimiento (terminadas al final). No se reordena al pagar:

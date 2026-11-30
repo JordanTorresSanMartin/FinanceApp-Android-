@@ -102,6 +102,8 @@ fun NewTransactionScreen(
                     onCategorySelected = viewModel::onCategorySelected,
                     notes = state.notes,
                     onNotesChange = viewModel::onNotesChange,
+                    reimbursement = state.reimbursement,
+                    onReimbursementChange = viewModel::onReimbursementChange,
                 )
             }
         }

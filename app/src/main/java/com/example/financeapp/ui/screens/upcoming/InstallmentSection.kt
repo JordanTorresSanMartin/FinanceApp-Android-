@@ -105,7 +105,7 @@ fun InstallmentEditorSheet(
             Text(if (editing == null) "Nueva compra en cuotas" else "Editar cuotas", style = MaterialTheme.typography.titleLarge)
 
             SheetField(name, { name = it }, "¿Qué compraste? (Notebook, celular…)")
-            SheetField(groupThousands(amount), { amount = it.filter(Char::isDigit).take(10) }, "Monto de cada cuota (CLP)", KeyboardType.Number)
+            SheetField(amount, { amount = it.filter(Char::isDigit).take(10) }, "Monto de cada cuota (CLP)", KeyboardType.Number, visualTransformation = com.example.financeapp.util.ThousandsTransformation)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) {
                     SheetField(total, { total = it.filter(Char::isDigit).take(3) }, "N° de cuotas", KeyboardType.Number,

@@ -89,10 +89,16 @@ fun TransactionFormBody(
     onNotesChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     source: String? = null,
+    /** Ingreso que devuelve un gasto (ej. reembolso del seguro): se elige una categoría de gasto. */
+    reimbursement: Boolean = false,
+    onReimbursementChange: ((Boolean) -> Unit)? = null,
 ) {
     val finance = FinanceTheme.colors
     val activeColor = if (type == TxType.GASTO) finance.expense else finance.income
-    val filtered = categories.filter { it.type == type || it.type == "ambos" }
+    val isReimb = type == TxType.INGRESO &&
+        (reimbursement || categories.any { it.id == selectedCategoryId && it.type == TxType.GASTO })
+    val filtered = if (isReimb) categories.filter { it.type == TxType.GASTO }
+    else categories.filter { it.type == type || it.type == "ambos" }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val parsedDate = remember(dateText) { runCatching { java.time.LocalDate.parse(dateText) }.getOrNull() }
 
@@ -141,6 +147,14 @@ fun TransactionFormBody(
                 onContainer = finance.onIncomeContainer,
             ) { onTypeChange(TxType.INGRESO) }
         }
+        if (type == TxType.INGRESO && onReimbursementChange != null) {
+            androidx.compose.material3.FilterChip(
+                selected = isReimb,
+                onClick = { onReimbursementChange(!isReimb) },
+                label = { Text(if (isReimb) "Reembolso: se descuenta del gasto de la categoría" else "¿Es un reembolso? (ej. seguro, devolución)") },
+                leadingIcon = if (isReimb) { { Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp)) } } else null,
+            )
+        }
 
         // Amount hero
         Column(
@@ -153,7 +167,8 @@ fun TransactionFormBody(
         ) {
             Text("CLP", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextField(
-                value = groupThousands(amount),
+                value = amount,
+                visualTransformation = com.example.financeapp.util.ThousandsTransformation,
                 onValueChange = onAmountChange,
                 textStyle = MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = activeColor,

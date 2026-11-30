@@ -225,7 +225,8 @@ private fun BudgetItemCard(
                 Text("Presupuesto asignado", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 TextField(
-                    value = groupThousands(text),
+                    value = text,
+                    visualTransformation = com.example.financeapp.util.ThousandsTransformation,
                     onValueChange = { text = it.filter { c -> c.isDigit() }.take(12) },
                     modifier = Modifier
                         .fillMaxWidth()

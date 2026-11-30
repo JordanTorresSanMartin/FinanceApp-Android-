@@ -85,8 +85,9 @@ internal fun TrackingCard(start: YearMonth?, initial: Long, onSave: (YearMonth?,
             RoundIconButton(Icons.Filled.ChevronRight, { month = ym.plusMonths(1).toString(); saved = false }, "Mes siguiente", size = 36.dp)
         }
         OutlinedTextField(
-            value = groupThousands(amount),
-            onValueChange = { v -> amount = v.filter { it.isDigit() || it == '-' }.take(12); saved = false },
+            value = amount,
+            visualTransformation = com.example.financeapp.util.ThousandsTransformation,
+            onValueChange = { v -> amount = v.filterIndexed { i, c -> c.isDigit() || (i == 0 && c == '-') }.take(12); saved = false },
             label = { Text("Saldo con que partes (lo que tienes en tus cuentas)") },
             prefix = { Text("$") },
             singleLine = true,

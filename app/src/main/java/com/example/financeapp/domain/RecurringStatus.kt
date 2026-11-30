@@ -67,6 +67,10 @@ fun paymentStatus(item: RecurringPayment, paymentDates: List<LocalDate>, today: 
     val window = periodWindow(item.frequency, today)
     val paidOn = paymentDates.filter { it in window }.maxOrNull()
     if (paidOn != null) return PaymentStatus(PayState.PAGADO, null, paidOn)
+    // Pagado por adelantado: el período anterior tuvo 2+ pagos y el sobrante cubre este.
+    // ponytail: no distingue "puse al día uno atrasado" de "adelanté"; mirar más períodos si molesta.
+    val prev = periodWindow(item.frequency, window.start.minusDays(1)).let { w -> paymentDates.filter { it in w } }
+    if (prev.size >= 2) return PaymentStatus(PayState.PAGADO, null, prev.max())
 
     val due = item.nextDue?.toJavaLocalDate()?.takeIf { it in window }
         ?: item.billingDay

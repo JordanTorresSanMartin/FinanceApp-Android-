@@ -47,6 +47,27 @@ class InstallmentPlanTest {
         assertEquals(6, plan(payments = listOf("2026-10-01")).withPaidCount(6).paidBefore + 1)
     }
 
+    // Casos reales de noviembre 2026 (pagos el sábado 28).
+    @Test fun advancePaymentCoversNextMonth() {
+        val dic = LocalDate.of(2026, 12, 3)
+        // Aceite: agregada el 23 nov (después del vence 1 nov), 0 pagadas, pagó el 28 nov la cuota del 1 dic.
+        val aceite = InstallmentPlan("a", "Aceite", 11_892, 6, paidBefore = 0, payments = listOf("2026-11-28"), dueDay = 1, createdOn = "2026-11-23")
+        assertEquals(CuotaState.PAGADA_MES, aceite.status(dic).state)
+        assertTrue(aceite.status(dic).label.contains("adelantado"))
+        assertEquals(CuotaState.ATRASADA, aceite.status(LocalDate.of(2027, 1, 5)).state) // enero sigue pendiente
+        // Celular Fran: sin día, traía 9 pagadas (nov incluida); el pago del 28 nov cubre diciembre.
+        val fran = InstallmentPlan("f", "Celular Fran", 28_000, 12, paidBefore = 9, payments = listOf("2026-11-28"), createdOn = "2026-11-23")
+        assertEquals(CuotaState.PAGADA_MES, fran.status(dic).state)
+        assertEquals(CuotaState.PENDIENTE, fran.status(LocalDate.of(2027, 1, 3)).state)
+        // BMW: vence el 30, agregada el 23 nov; el pago del 28 nov es el de noviembre → diciembre pendiente.
+        val bmw = InstallmentPlan("b", "BMW", 503_339, 24, paidBefore = 16, payments = listOf("2026-11-28"), dueDay = 30, createdOn = "2026-11-23")
+        assertEquals(CuotaState.PAGADA_MES, bmw.status(LocalDate.of(2026, 11, 30)).state)
+        assertEquals(CuotaState.PENDIENTE, bmw.status(dic).state)
+        // Dos pagos en un mes (adelantar con el diálogo): el segundo cubre el mes siguiente.
+        val doble = bmw.copy(payments = listOf("2026-11-28", "2026-11-29"))
+        assertEquals(CuotaState.PAGADA_MES, doble.status(dic).state)
+    }
+
     @Test fun paymentDiffSyncsByDate() {
         val remote = listOf("a" to "2026-09-01", "b" to "2026-10-01", "c" to "2026-10-01")
         // Sin cambios

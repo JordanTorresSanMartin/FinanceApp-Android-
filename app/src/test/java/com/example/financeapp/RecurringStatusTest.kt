@@ -21,6 +21,9 @@ class RecurringStatusTest {
     @Test fun pagoDelMesAnteriorNoCuenta() =
         assertEquals(PayState.ATRASADO, paymentStatus(item(), listOf(LocalDate.of(2026, 10, 10)), nov17).state)
 
+    @Test fun dosPagosElMesAnteriorCubrenEste() =
+        assertEquals(PayState.PAGADO, paymentStatus(item(), listOf(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 28)), nov17).state)
+
     @Test fun porVencerDentroDe3Dias() =
         assertEquals(PayState.POR_VENCER, paymentStatus(item(day = 20), emptyList(), nov17).state)
 

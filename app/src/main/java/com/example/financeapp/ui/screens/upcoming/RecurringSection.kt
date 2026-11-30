@@ -126,7 +126,7 @@ fun RecurringEditorSheet(
             Text(if (editing == null) "Nuevo pago fijo" else "Editar pago fijo", style = MaterialTheme.typography.titleLarge)
 
             SheetField(name, { name = it }, "Nombre (Netflix, Seguro auto…)")
-            SheetField(groupThousands(amount), { amount = it.filter { c -> c.isDigit() }.take(12) }, "Monto (CLP)", KeyboardType.Number)
+            SheetField(amount, { amount = it.filter { c -> c.isDigit() }.take(12) }, "Monto (CLP)", KeyboardType.Number, visualTransformation = com.example.financeapp.util.ThousandsTransformation)
 
             Text("Frecuencia", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,10 +230,13 @@ internal fun SheetField(
     keyboard: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     error: String? = null,
+    /** Montos: ThousandsTransformation muestra los puntos sin mover el cursor. */
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
+        visualTransformation = visualTransformation,
         label = { Text(placeholder) },
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         singleLine = true,
