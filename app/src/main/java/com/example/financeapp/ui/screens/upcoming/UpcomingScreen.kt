@@ -183,7 +183,7 @@ fun UpcomingScreen(
         UpcomingTab.FIJOS to recurring.items.size,
         UpcomingTab.TARJETAS to state.installments.size,
     )
-    val pageInsets = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp)
+    val pageInsets = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp + com.example.financeapp.ui.components.navBarInset())
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

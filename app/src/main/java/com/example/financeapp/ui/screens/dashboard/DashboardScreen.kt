@@ -51,6 +51,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,9 +88,15 @@ fun DashboardScreen(
     onNavigateToNewTransaction: (String) -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToUpcoming: () -> Unit,
+    onNavigateToProfile: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val goals by viewModel.goals.collectAsStateWithLifecycle()
+    val setupDismissed by viewModel.setupDismissed.collectAsStateWithLifecycle()
+    val offline by com.example.financeapp.util.OfflineState.offline.collectAsStateWithLifecycle()
+    // null = cerrado; Pair(false, null) = nueva meta; Pair(true, meta) = editar.
+    var goalSheet by remember { mutableStateOf<Pair<Boolean, com.example.financeapp.data.local.SavingsGoal?>?>(null) }
     val haptics = com.example.financeapp.util.LocalAppHaptics.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadIfStale() }
 
@@ -98,6 +107,8 @@ fun DashboardScreen(
                 onPrevious = viewModel::previousMonth,
                 onNext = viewModel::nextMonth,
                 onAnalytics = onNavigateToAnalytics,
+                privacy = com.example.financeapp.util.PrivacyMode.enabled,
+                onTogglePrivacy = { haptics?.toggle(!com.example.financeapp.util.PrivacyMode.enabled); com.example.financeapp.util.PrivacyMode.toggle() },
             )
             PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
@@ -107,12 +118,30 @@ fun DashboardScreen(
                 DashboardBody(
                     state = state,
                     onNavigateToUpcoming = onNavigateToUpcoming,
+                    offline = offline,
+                    goals = goals,
+                    checklist = if (setupDismissed) null else viewModel.checklist(state, goals)?.takeUnless { it.complete },
+                    onOpenGoal = { goalSheet = (it != null) to it },
+                    onSetupTracking = onNavigateToProfile,
+                    onSetupSalary = onNavigateToUpcoming,
+                    onSetupBudgets = onNavigateToAnalytics,
+                    onDismissSetup = viewModel::dismissSetup,
                 )
             }
         }
         QuickAddFab(
             onSelectType = onNavigateToNewTransaction,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = com.example.financeapp.ui.components.navBarInset()).padding(20.dp),
+        )
+    }
+
+    goalSheet?.let { (_, goal) ->
+        GoalSheet(
+            goal = goal,
+            onDismiss = { goalSheet = null },
+            onSave = viewModel::saveGoal,
+            onContribute = { amount -> goal?.id?.let { viewModel.contribute(it, amount) } },
+            onDelete = { goal?.id?.let(viewModel::deleteGoal) },
         )
     }
 }
@@ -123,6 +152,8 @@ private fun DashboardHeader(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onAnalytics: () -> Unit,
+    privacy: Boolean,
+    onTogglePrivacy: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -144,6 +175,8 @@ private fun DashboardHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(Icons.Filled.ChevronRight, onNext, "Mes siguiente")
             Spacer(Modifier.width(8.dp))
+            PrivacyButton(privacy, onTogglePrivacy)
+            Spacer(Modifier.width(8.dp))
             RoundIconButton(
                 icon = Icons.Filled.BarChart,
                 onClick = onAnalytics,
@@ -159,6 +192,14 @@ private fun DashboardHeader(
 private fun DashboardBody(
     state: DashboardUiState,
     onNavigateToUpcoming: () -> Unit,
+    offline: Boolean,
+    goals: List<com.example.financeapp.data.local.SavingsGoal>,
+    checklist: com.example.financeapp.ui.viewmodel.dashboard.SetupChecklist?,
+    onOpenGoal: (com.example.financeapp.data.local.SavingsGoal?) -> Unit,
+    onSetupTracking: () -> Unit,
+    onSetupSalary: () -> Unit,
+    onSetupBudgets: () -> Unit,
+    onDismissSetup: () -> Unit,
 ) {
     val finance = FinanceTheme.colors
     val summary = state.summary
@@ -170,7 +211,7 @@ private fun DashboardBody(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 110.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 110.dp + com.example.financeapp.ui.components.navBarInset()),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         state.error?.let { err ->
@@ -188,6 +229,7 @@ private fun DashboardBody(
                 )
             }
         }
+        if (offline) item(key = "offline") { OfflineBanner() }
         // Hero balance
         item {
             Column(
@@ -235,6 +277,15 @@ private fun DashboardBody(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
+            }
+        }
+
+        checklist?.let { c ->
+            item(key = "setup") {
+                SetupChecklistCard(
+                    c, onTracking = onSetupTracking, onSalary = onSetupSalary, onBudgets = onSetupBudgets,
+                    onGoal = { onOpenGoal(null) }, onDismiss = onDismissSetup,
+                )
             }
         }
 
@@ -319,6 +370,8 @@ private fun DashboardBody(
                 )
             }
         }
+
+        item(key = "goals") { GoalsSection(goals, onOpenGoal) }
 
         // Section header
         item {

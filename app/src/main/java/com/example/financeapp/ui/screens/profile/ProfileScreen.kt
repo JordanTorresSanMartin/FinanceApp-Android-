@@ -68,7 +68,7 @@ fun ProfileScreen(
             Text("Perfil", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = com.example.financeapp.ui.components.navBarInset()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(
@@ -135,6 +135,14 @@ fun ProfileScreen(
                 Switch(checked = lockEnabled, onCheckedChange = null, enabled = lockAvailable)
             }
 
+            AppearanceGroup()
+            NotificationsGroup()
+            val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+            ExportGroup(exporting, viewModel::export)
+            val aiStatus by viewModel.aiStatus.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { viewModel.refreshAi() }
+            AiGroup(aiStatus, viewModel::downloadAi)
+
             Spacer(Modifier.height(8.dp))
 
             FilledTonalButton(
@@ -155,6 +163,10 @@ fun ProfileScreen(
     if (categoriesOpen) {
         val categories by viewModel.categories.collectAsStateWithLifecycle()
         CategoriesSheet(categories, onDismiss = { categoriesOpen = false }, onSave = viewModel::saveCategory)
+    }
+    val share by viewModel.share.collectAsStateWithLifecycle()
+    LaunchedEffect(share) {
+        share?.let { (uri, mime) -> com.example.financeapp.util.Exporter.share(context, uri, mime); viewModel.consumeShare() }
     }
     val message by viewModel.message.collectAsStateWithLifecycle()
     LaunchedEffect(message) {

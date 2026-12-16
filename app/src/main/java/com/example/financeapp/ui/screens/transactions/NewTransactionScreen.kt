@@ -51,6 +51,7 @@ import com.example.financeapp.ui.components.RoundIconButton
 import com.example.financeapp.ui.theme.FinanceTheme
 import com.example.financeapp.ui.viewmodel.transactions.NewTransactionViewModel
 import com.example.financeapp.util.LocalAppHaptics
+import kotlinx.coroutines.launch
 
 @Composable
 fun NewTransactionScreen(
@@ -61,6 +62,7 @@ fun NewTransactionScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val haptics = LocalAppHaptics.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var confirmDiscard by remember { mutableStateOf(false) }
     val close = { if (viewModel.hasChanges) confirmDiscard = true else onBack() }
@@ -85,6 +87,10 @@ fun NewTransactionScreen(
                 onSave = viewModel::save,
             )
             Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).verticalScroll(rememberScrollState())) {
+                ReceiptScanRow(
+                    onResult = { haptics?.success(); viewModel.applyReceipt(it) },
+                    onError = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
+                )
                 TransactionFormBody(
                     type = state.type,
                     onTypeChange = viewModel::onTypeChange,

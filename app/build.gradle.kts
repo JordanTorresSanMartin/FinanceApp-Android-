@@ -59,6 +59,12 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    // Vidrio esmerilado (desenfoque de lo que pasa por detrás); Compose no lo trae nativo.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    // IA en el teléfono (Gemini Nano, solo redacta) y lectura de boletas; ambos sin enviar datos afuera.
+    implementation(libs.mlkit.genai.prompt)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.biometric)
 
@@ -75,6 +81,9 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Haze/material3 nuevos traen metadata Kotlin 2.4; el lector que trae Hilt llega a 2.3.
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
+    annotationProcessor("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
     implementation(libs.androidx.hilt.navigation.compose)
 
     // Glance

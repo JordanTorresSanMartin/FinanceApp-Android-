@@ -94,7 +94,7 @@ fun AnnualSummaryScreen(
             Column(Modifier.fillMaxSize()) {
 
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = com.example.financeapp.ui.components.navBarInset()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Hero anual

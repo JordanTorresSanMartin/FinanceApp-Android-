@@ -36,6 +36,7 @@ data class NewTransactionUiState(
 @HiltViewModel
 class NewTransactionViewModel @Inject constructor(
     private val repository: FinanceRepository,
+    private val ai: com.example.financeapp.data.ai.LocalAi,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NewTransactionUiState())
@@ -85,6 +86,33 @@ class NewTransactionViewModel @Inject constructor(
             selectedCategoryId = if (manualCategory) s.selectedCategoryId else suggestion ?: s.selectedCategoryId.takeIf { s.suggested.not() },
             suggested = !manualCategory && suggestion != null,
         )
+        aiJob?.cancel()
+        if (!manualCategory && suggestion == null && value.trim().length >= 3) aiJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(900) // espera a que termine de escribir
+            val st = _uiState.value
+            val allowed = st.categories.filter { if (st.reimbursement) it.type == TxType.GASTO else it.type == st.type || it.type == "ambos" }
+            val name = ai.pickCategory(value.trim(), allowed.map { it.name }) ?: return@launch
+            val now = _uiState.value
+            if (manualCategory || now.description != value || now.selectedCategoryId != null) return@launch
+            val id = allowed.firstOrNull { it.name == name }?.id ?: return@launch
+            _uiState.value = now.copy(selectedCategoryId = id, suggested = true)
+        }
+    }
+
+    /** Si no hay anotaciones parecidas, la IA del teléfono propone la categoría (si la hay). */
+    private var aiJob: kotlinx.coroutines.Job? = null
+
+    /** Datos leídos de una boleta: completa solo lo que encontró, sin pisar lo que ya escribió. */
+    fun applyReceipt(r: com.example.financeapp.domain.ReceiptData) {
+        // Una boleta es un gasto: si estaba en "ingreso", cambia y suelta la categoría de ingreso.
+        if (_uiState.value.type != TxType.GASTO) onTypeChange(TxType.GASTO)
+        val s = _uiState.value
+        _uiState.value = s.copy(
+            amount = r.total?.toString() ?: s.amount,
+            dateText = r.date?.toString() ?: s.dateText,
+        )
+        if (s.description.isBlank() && r.merchant != null) onDescriptionChange(r.merchant)
+        if (r.total == null) _uiState.value = _uiState.value.copy(error = "No encontré el total en la boleta: revísalo a mano.")
     }
     fun onTypeChange(type: String) { manualCategory = false; _uiState.value = _uiState.value.copy(type = type, selectedCategoryId = null, suggested = false, reimbursement = false) }
     fun onReimbursementChange(on: Boolean) { manualCategory = false; _uiState.value = _uiState.value.copy(reimbursement = on, selectedCategoryId = null, suggested = false) }

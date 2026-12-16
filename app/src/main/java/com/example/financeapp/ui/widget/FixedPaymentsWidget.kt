@@ -28,7 +28,7 @@ import com.example.financeapp.domain.PayState
 import com.example.financeapp.domain.PaymentStatus
 import com.example.financeapp.domain.repository.FinanceRepository
 import com.example.financeapp.domain.use_case.GetRecurringStatusUseCase
-import com.example.financeapp.util.formatMoneyCLP
+import com.example.financeapp.util.formatMoneyRaw
 import com.example.financeapp.util.todayLocalDate
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -243,7 +243,7 @@ private fun FixedContent(snap: FixedSnapshot, today: LocalDate) {
                     d = d,
                     title = "Pagos fijos · $paid/${rows.size} pagados$more" + (if (snap.offline) " · sin conexión" else ""),
                     shortTitle = "$paid/${rows.size} pagados$more" + (if (snap.offline) " · sin red" else ""),
-                    value = if (pending.isEmpty()) "¡Todo al día!" else "Falta ${formatMoneyCLP(pending.sumOf { it.amount })}",
+                    value = if (pending.isEmpty()) "¡Todo al día!" else "Falta ${formatMoneyRaw(pending.sumOf { it.amount })}",
                     open = open,
                     button = R.drawable.ic_widget_refresh,
                     buttonLabel = "Actualizar pagos fijos",
@@ -287,7 +287,7 @@ private fun FixedCard(d: Dims, row: FixedRow, today: LocalDate) {
         d = d,
         name = row.name,
         avatar = avatarColor(row.name, row.color),
-        trailingTop = formatMoneyCLP(row.amount),
+        trailingTop = formatMoneyRaw(row.amount),
         status = row.label(today),
         tone = toneOf(row),
         pill = { ActionPill(d, kind, label, action, doneText = "Pagado") },

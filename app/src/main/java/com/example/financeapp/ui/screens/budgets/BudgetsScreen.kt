@@ -124,7 +124,7 @@ fun BudgetsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().imePadding(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 20.dp + com.example.financeapp.ui.components.navBarInset()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Mes vacío pero el anterior tenía presupuesto: copiarlo con un toque.

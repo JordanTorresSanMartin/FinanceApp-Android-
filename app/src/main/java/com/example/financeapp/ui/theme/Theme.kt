@@ -3,7 +3,8 @@ package com.example.financeapp.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -85,13 +86,14 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3E5E1),
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FinanceAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -99,6 +101,16 @@ fun FinanceAppTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    // Negro puro (OLED): fondo y superficies base en #000; las tarjetas suben apenas de tono.
+    val colorScheme = if (darkTheme && com.example.financeapp.util.AmoledMode.enabled) baseScheme.copy(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xFF0B0C0B),
+        surfaceContainer = Color(0xFF121413),
+        surfaceContainerHigh = Color(0xFF1B1D1C),
+        surfaceContainerHighest = Color(0xFF242625),
+    ) else baseScheme
     val financeColors = if (darkTheme) financeDarkColors else financeLightColors
     val context = LocalContext.current
     val haptics = remember(context) { AppHaptics(context) }
@@ -115,18 +127,14 @@ fun FinanceAppTheme(
         LocalFinanceColors provides financeColors,
         LocalAppHaptics provides haptics,
     ) {
-        // Look expressive con APIs estables: Material You + tipografía enfática +
-        // formas grandes. La motion resortada vive en Modifier.pressable y en las
-        // animaciones spring propias (QuickAddFab, progresos, toggles).
-        // NOTA: en este material3, MaterialExpressiveTheme/MotionScheme aún son
-        // `internal`. Cuando tu versión los exponga públicos, basta reemplazar
-        // esta llamada por:
-        //   MaterialExpressiveTheme(colorScheme, MotionScheme.expressive(), Shapes, ExpressiveTypography, content)
-        MaterialTheme(
+        // Material 3 Expressive: todos los componentes M3 (botones, pestañas, switches, sheets…)
+        // se mueven con los resortes del esquema "expressive" (rebote leve, llegada viva).
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
             shapes = Shapes,
             typography = ExpressiveTypography,
-            content = content
+            content = content,
         )
     }
 }

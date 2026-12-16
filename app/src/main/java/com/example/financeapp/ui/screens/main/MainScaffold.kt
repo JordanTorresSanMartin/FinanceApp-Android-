@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.example.financeapp.ui.screens.main
 
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -29,11 +31,30 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.example.financeapp.ui.components.LocalHazeState
+import com.example.financeapp.ui.components.LocalNavBarInset
+import com.example.financeapp.ui.components.frostedGlass
+import com.example.financeapp.ui.components.pressable
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -84,7 +105,7 @@ fun MainScaffold(
     if (isWideScreen()) {
         Row(Modifier.fillMaxSize()) {
             NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxHeight(),
             ) {
                 Spacer(Modifier.weight(1f))
@@ -111,38 +132,72 @@ fun MainScaffold(
         return
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                items.forEach { item ->
-                    val selected = isSelected(item)
-                    NavigationBarItem(
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = {
-                            Text(
-                                item.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        selected = selected,
-                        onClick = { onSelect(item) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    )
+    // Teléfono: el contenido corre por debajo de una barra flotante de vidrio esmerilado.
+    val haze = rememberHazeState()
+    val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    CompositionLocalProvider(
+        LocalHazeState provides haze,
+        LocalNavBarInset provides NAV_PILL_HEIGHT + NAV_PILL_MARGIN * 2 + systemBottom,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            MainTabsHost(navController, Modifier.fillMaxSize().hazeSource(haze), onNavigateToNewTransaction, onNavigateToEditTransaction)
+            GlassNavBar(
+                items, isSelected, onSelect,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = NAV_PILL_MARGIN),
+            )
+        }
+    }
+}
+
+private val NAV_PILL_HEIGHT = 68.dp
+private val NAV_PILL_MARGIN = 12.dp
+
+/**
+ * Barra "píldora" flotante (Material 3 Expressive): la pestaña activa se ensancha con un resorte
+ * y muestra su nombre; las demás quedan como icono. Al presionar, cada una se hunde (pressable).
+ */
+@Composable
+private fun GlassNavBar(
+    items: List<BottomNavItem>,
+    isSelected: (BottomNavItem) -> Boolean,
+    onSelect: (BottomNavItem) -> Unit,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    Row(
+        modifier.fillMaxWidth().height(NAV_PILL_HEIGHT).frostedGlass(CircleShape).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { item ->
+            val selected = isSelected(item)
+            val weight by animateFloatAsState(if (selected) 2.8f else 1f, spatial, label = "navWeight")
+            val bg by animateColorAsState(if (selected) colors.secondaryContainer else Color.Transparent, effects, label = "navBg")
+            val fg by animateColorAsState(if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant, effects, label = "navFg")
+            Box(
+                Modifier.weight(weight).fillMaxHeight().padding(vertical = 10.dp, horizontal = 2.dp)
+                    .pressable(onClick = { onSelect(item) }, pressedScale = 0.9f, onClickLabel = item.label)
+                    .clip(CircleShape).background(bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(item.icon, contentDescription = if (selected) null else item.label, tint = fg)
+                    AnimatedVisibility(
+                        selected,
+                        enter = fadeIn() + expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec(), expandFrom = Alignment.Start),
+                        exit = fadeOut() + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Start),
+                    ) {
+                        Text(
+                            item.label, color = fg, style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
             }
-        },
-    ) { innerPadding ->
-        MainTabsHost(navController, Modifier.padding(innerPadding), onNavigateToNewTransaction, onNavigateToEditTransaction)
+        }
     }
 }
 
@@ -169,6 +224,7 @@ private fun MainTabsHost(
                     // Ahora son pestañas: se cambia de pestaña en vez de abrir una pantalla encima.
                     onNavigateToAnalytics = { navController.navigateToTab(NavRoute.AnalysisHub) },
                     onNavigateToUpcoming = { navController.navigateToTab(NavRoute.Payments) },
+                    onNavigateToProfile = { navController.navigateToTab(NavRoute.Profile) },
                 )
             }
             composable<NavRoute.Transactions> {

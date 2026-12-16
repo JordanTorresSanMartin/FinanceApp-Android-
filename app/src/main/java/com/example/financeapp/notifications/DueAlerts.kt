@@ -27,8 +27,8 @@ import com.example.financeapp.domain.RecurringWithStatus
 import com.example.financeapp.domain.status
 import com.example.financeapp.domain.use_case.GetRecurringStatusUseCase
 import com.example.financeapp.ui.widget.openUpcomingIntent
-import com.example.financeapp.util.formatK
-import com.example.financeapp.util.formatMoneyCLP
+import com.example.financeapp.util.formatKRaw
+import com.example.financeapp.util.formatMoneyRaw
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -99,11 +99,11 @@ object DueAlerts {
         val total = items.sumOf { it.amount }
         val first = items.first()
         val title = when {
-            items.size > 1 -> "${items.size} pagos para hoy · ${formatMoneyCLP(total)}"
+            items.size > 1 -> "${items.size} pagos para hoy · ${formatMoneyRaw(total)}"
             first.overdue -> "${first.name} está atrasado"
             else -> "Hoy vence ${first.name}"
         }
-        val text = if (items.size == 1) "${formatMoneyCLP(first.amount)} · toca para registrarlo"
+        val text = if (items.size == 1) "${formatMoneyRaw(first.amount)} · toca para registrarlo"
         else items.joinToString(" · ") { it.name + if (it.overdue) " (atrasado)" else "" }
         val open = PendingIntent.getActivity(
             context, 0, openUpcomingIntent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -118,7 +118,7 @@ object DueAlerts {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setRequestPromotedOngoing(true) // Live Update en Android 16+
-            .setShortCriticalText(if (items.size == 1) formatK(first.amount) else "${items.size} pagos") // chip junto a la cámara
+            .setShortCriticalText(if (items.size == 1) formatKRaw(first.amount) else "${items.size} pagos") // chip junto a la cámara
             .build()
         nm.notify(NOTIFICATION_ID, n)
     }
@@ -152,7 +152,9 @@ class DueWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
             // Una sola consulta de pagos fijos para el aviso Y el widget (antes se pedía dos veces).
             runCatching { ep.fixedWidget().publish(recurring) }
             runCatching { ep.installments().refresh() }
-            DueAlerts.show(applicationContext, dueItems(recurring, ep.installments().plans.value, LocalDate.now()))
+            // Con el aviso apagado en Perfil se limpia (show con lista vacía cancela la notificación).
+            val items = if (NotifPrefs.isOn(applicationContext, NotifPrefs.DUE)) dueItems(recurring, ep.installments().plans.value, LocalDate.now()) else emptyList()
+            DueAlerts.show(applicationContext, items)
         }
         return Result.success()
     }

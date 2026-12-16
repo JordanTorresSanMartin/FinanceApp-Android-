@@ -108,7 +108,7 @@ fun AnalyticsScreen(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 40.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 40.dp + com.example.financeapp.ui.components.navBarInset()),
                 ) {
                     // Donut card
                     item {

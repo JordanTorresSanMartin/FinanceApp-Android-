@@ -12,7 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AnalysisHub() {
-    val tabs = listOf("Categorías", "Presupuesto", "Anual")
+    val tabs = listOf("Categorías", "Presupuesto", "Anual", "Asistente")
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
     val haptics = LocalAppHaptics.current
@@ -47,12 +47,13 @@ fun AnalysisHub() {
             "Análisis", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
             modifier = Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
         )
-        PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = MaterialTheme.colorScheme.background, divider = {}) {
+        // Desplazable: con 4 pestañas, "Presupuesto" no cabe en un cuarto de pantalla en teléfonos angostos.
+        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, containerColor = MaterialTheme.colorScheme.background, divider = {}, edgePadding = 12.dp) {
             tabs.forEachIndexed { i, t ->
                 Tab(
                     selected = pager.currentPage == i,
                     onClick = { scope.launch { pager.animateScrollToPage(i) } },
-                    text = { Text(t, fontWeight = if (pager.currentPage == i) FontWeight.Bold else FontWeight.Medium) },
+                    text = { Text(t, maxLines = 1, fontWeight = if (pager.currentPage == i) FontWeight.Bold else FontWeight.Medium) },
                 )
             }
         }
@@ -65,7 +66,8 @@ fun AnalysisHub() {
             when (page) {
                 0 -> AnalyticsScreen(onBack = {}, showBack = false)
                 1 -> BudgetsScreen()
-                else -> AnnualSummaryScreen()
+                2 -> AnnualSummaryScreen()
+                else -> com.example.financeapp.ui.screens.assistant.AssistantScreen()
             }
         }
     }

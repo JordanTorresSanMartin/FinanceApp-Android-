@@ -19,6 +19,8 @@ import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -38,13 +40,38 @@ class FinanceRepositoryImpl @Inject constructor(
     private val auth: Auth,
     private val functions: Functions,
     private val tracking: com.example.financeapp.data.local.TrackingStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
 ) : FinanceRepository {
+
+    /** Última respuesta buena de cada lectura: sin red se muestra esto (con aviso "sin conexión"). */
+    private val offlineDir = java.io.File(context.filesDir, "offline")
 
     override fun currentUserId(): String? = auth.currentUserOrNull()?.id
     override fun currentUserEmail(): String? = auth.currentUserOrNull()?.email
     // Sin red, signOut() falla en el servidor: igual borramos la sesión local.
     override suspend fun signOut() {
         runCatching { auth.signOut() }.onFailure { auth.clearSession() }
+        withContext(Dispatchers.IO) { offlineDir.deleteRecursively() } // los datos guardados son de esta cuenta
+        com.example.financeapp.util.OfflineState.set(false)
+    }
+
+    /**
+     * Lee de Supabase y guarda la respuesta; si falla por red (no por permisos ni datos), devuelve la
+     * última guardada y marca la app "sin conexión". Sin copia guardada, el error sigue su curso.
+     */
+    // ponytail: archivos JSON por consulta; Room si algún día se edita sin conexión.
+    private suspend inline fun <reified T> cached(key: String, crossinline fetch: suspend () -> T): T {
+        val file = java.io.File(offlineDir, key.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+        return try {
+            fetch().also { value ->
+                com.example.financeapp.util.OfflineState.set(false)
+                runCatching { offlineDir.mkdirs(); file.writeText(tolerantJson.encodeToString(value)) }
+            }
+        } catch (e: Exception) {
+            if (!com.example.financeapp.util.isNetworkError(e) || !file.exists()) throw e
+            com.example.financeapp.util.OfflineState.set(true)
+            tolerantJson.decodeFromString<T>(file.readText())
+        }
     }
 
     // ── Resúmenes / presupuesto ──────────────────────────────────────────────
@@ -54,7 +81,7 @@ class FinanceRepositoryImpl @Inject constructor(
             // sobró de junio. La vista trae una fila por mes con movimientos; el
             // acumulado se resuelve aquí para que un mes sin movimientos también
             // herede el saldo anterior. (Una fila por mes: volumen mínimo.)
-            val all = postgrest["monthly_summary"].select().decodeList<MonthlySummary>()
+            val all = cached("monthly_summary") { postgrest["monthly_summary"].select().decodeList<MonthlySummary>() }
             val upTo = all.filter { s ->
                 val y = s.year ?: return@filter false
                 val m = s.month ?: return@filter false
@@ -92,18 +119,22 @@ class FinanceRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             // Nota: la vista budget_status NO tiene columna sort_order (sí la tiene
             // `categories`). Ordenamos por category_name para un orden estable.
-            postgrest["budget_status"].select {
-                filter { eq("year", year); eq("month", month) }
-                order("category_name", Order.ASCENDING)
-            }.decodeList<BudgetStatus>()
+            cached("budget_status_${year}_$month") {
+                postgrest["budget_status"].select {
+                    filter { eq("year", year); eq("month", month) }
+                    order("category_name", Order.ASCENDING)
+                }.decodeList<BudgetStatus>()
+            }
         }
 
     override suspend fun getAnnualSummary(year: Int): List<MonthlySummary> =
         withContext(Dispatchers.IO) {
-            postgrest["monthly_summary"].select {
-                filter { eq("year", year) }
-                order("month", Order.ASCENDING)
-            }.decodeList<MonthlySummary>()
+            cached("annual_$year") {
+                postgrest["monthly_summary"].select {
+                    filter { eq("year", year) }
+                    order("month", Order.ASCENDING)
+                }.decodeList<MonthlySummary>()
+            }
         }
 
     override suspend fun getBudgetsForMonth(year: Int, month: Int): List<Budget> =
@@ -131,9 +162,11 @@ class FinanceRepositoryImpl @Inject constructor(
 
     // ── Categorías / transacciones ───────────────────────────────────────────
     override suspend fun getCategories(): List<Category> = withContext(Dispatchers.IO) {
-        postgrest["categories"].select {
-            order("sort_order", Order.ASCENDING)
-        }.decodeList<Category>()
+        cached("categories") {
+            postgrest["categories"].select {
+                order("sort_order", Order.ASCENDING)
+            }.decodeList<Category>()
+        }
     }
 
     override suspend fun saveCategory(id: String?, name: String, type: String, icon: String?, color: String?) {
@@ -194,10 +227,23 @@ class FinanceRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             val start = LocalDate(year, month, 1)
             val end = LocalDate(year, month, java.time.YearMonth.of(year, month).lengthOfMonth())
-            postgrest["transactions"].select(Columns.raw(TX_WITH_CATEGORY)) {
-                filter { gte("date", start); lte("date", end) }
-                order("date", Order.DESCENDING)
-            }.decodeList<Transaction>()
+            cached("tx_${year}_$month") {
+                postgrest["transactions"].select(Columns.raw(TX_WITH_CATEGORY)) {
+                    filter { gte("date", start); lte("date", end) }
+                    order("date", Order.DESCENDING)
+                }.decodeList<Transaction>()
+            }
+        }
+
+    override suspend fun getTransactionsBetween(from: LocalDate, to: LocalDate): List<Transaction> =
+        withContext(Dispatchers.IO) {
+            // ponytail: una sola copia guardada (el último rango pedido); basta para ver el análisis sin red.
+            cached("tx_range") {
+                postgrest["transactions"].select(Columns.raw(TX_WITH_CATEGORY)) {
+                    filter { gte("date", from); lte("date", to) }
+                    order("date", Order.DESCENDING)
+                }.decodeList<Transaction>()
+            }.filter { it.date in from..to }
         }
 
     override suspend fun getTransactionById(id: String): Transaction? =
@@ -256,20 +302,24 @@ class FinanceRepositoryImpl @Inject constructor(
 
     // ── Estados de cuenta (PDF) ──────────────────────────────────────────────
     override suspend fun getStatements(): List<Statement> = withContext(Dispatchers.IO) {
-        postgrest["statements"].select {
-            order("statement_date", Order.DESCENDING)
-        }.decodeList<Statement>()
+        cached("statements") {
+            postgrest["statements"].select {
+                order("statement_date", Order.DESCENDING)
+            }.decodeList<Statement>()
+        }
     }
 
     override suspend fun getInstallments(statementIds: List<String>): List<Installment> =
         withContext(Dispatchers.IO) {
             if (statementIds.isEmpty()) return@withContext emptyList()
-            postgrest["installments"].select(
-                Columns.raw("*, categories(name,icon,color), statements(bank,card_last4)")
-            ) {
-                filter { isIn("statement_id", statementIds) }
-                order("monthly_amount", Order.DESCENDING)
-            }.decodeList<Installment>()
+            cached("installments") {
+                postgrest["installments"].select(
+                    Columns.raw("*, categories(name,icon,color), statements(bank,card_last4)")
+                ) {
+                    filter { isIn("statement_id", statementIds) }
+                    order("monthly_amount", Order.DESCENDING)
+                }.decodeList<Installment>()
+            }.filter { it.statementId in statementIds }
         }
 
     override suspend fun uploadStatementPdf(
@@ -325,10 +375,12 @@ class FinanceRepositoryImpl @Inject constructor(
 
     // ── Pagos recurrentes ────────────────────────────────────────────────────
     override suspend fun getRecurringPayments(): List<RecurringPayment> = withContext(Dispatchers.IO) {
-        postgrest["recurring_payments"].select(Columns.raw("*, categories(name,icon,color)")) {
-            filter { eq("active", true) }
-            order("name", Order.ASCENDING)
-        }.decodeList<RecurringPayment>()
+        cached("recurring") {
+            postgrest["recurring_payments"].select(Columns.raw("*, categories(name,icon,color)")) {
+                filter { eq("active", true) }
+                order("name", Order.ASCENDING)
+            }.decodeList<RecurringPayment>()
+        }
     }
 
     override suspend fun upsertRecurringPayment(
@@ -363,9 +415,11 @@ class FinanceRepositoryImpl @Inject constructor(
 
     override suspend fun getRecurringPaymentDates(since: LocalDate): Map<String, List<java.time.LocalDate>> =
         withContext(Dispatchers.IO) {
-            postgrest["transactions"].select {
-                filter { eq("notes", RECURRING_NOTE); gte("date", since) }
-            }.decodeList<Transaction>()
+            cached("recurring_dates") {
+                postgrest["transactions"].select {
+                    filter { eq("notes", RECURRING_NOTE); gte("date", since) }
+                }.decodeList<Transaction>()
+            }.filter { it.date >= since }
                 .groupBy({ it.description.trim().lowercase() }, { it.date.toJavaLocalDate() })
         }
 

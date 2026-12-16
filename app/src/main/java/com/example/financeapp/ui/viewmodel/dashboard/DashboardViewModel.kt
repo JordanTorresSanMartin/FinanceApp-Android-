@@ -22,12 +22,20 @@ import javax.inject.Inject
 /** Resumen de pagos fijos del período para la tarjeta del inicio. */
 data class RecurringSummary(val total: Int, val paid: Int, val overdue: Int, val dueSoon: Int)
 
+/** Primeros pasos para dejar la app lista; la tarjeta se va sola cuando están todos. */
+data class SetupChecklist(val tracking: Boolean, val salary: Boolean, val budgets: Boolean, val goal: Boolean) {
+    val doneCount: Int get() = listOf(tracking, salary, budgets, goal).count { it }
+    val complete: Boolean get() = doneCount == 4
+}
+
 data class DashboardUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val summary: MonthlySummary? = null,
     val budgetStatus: List<BudgetStatus> = emptyList(),
     val recurring: RecurringSummary? = null,
+    /** null mientras carga (no mostrar la tarjeta de primeros pasos a medias). */
+    val hasSalary: Boolean? = null,
     val currentYear: Int = LocalDate.now().year,
     val currentMonth: Int = LocalDate.now().monthValue,
     val error: String? = null,
@@ -37,7 +45,25 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     private val getDashboardDataUseCase: GetDashboardDataUseCase,
     private val getRecurringStatus: GetRecurringStatusUseCase,
+    private val goalsStore: com.example.financeapp.data.local.GoalsStore,
+    private val tracking: com.example.financeapp.data.local.TrackingStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
+
+    val goals: StateFlow<List<com.example.financeapp.data.local.SavingsGoal>> = goalsStore.goals
+
+    private val setupPrefs = context.getSharedPreferences("setup", android.content.Context.MODE_PRIVATE)
+    private val _setupDismissed = MutableStateFlow(setupPrefs.getBoolean("dismissed", false))
+    val setupDismissed: StateFlow<Boolean> = _setupDismissed.asStateFlow()
+    fun dismissSetup() { _setupDismissed.value = true; setupPrefs.edit().putBoolean("dismissed", true).apply() }
+
+    fun checklist(state: DashboardUiState, goals: List<com.example.financeapp.data.local.SavingsGoal>): SetupChecklist? =
+        if (state.isLoading || state.hasSalary == null) null
+        else SetupChecklist(tracking.start != null, state.hasSalary, state.budgetStatus.isNotEmpty(), goals.isNotEmpty())
+
+    fun saveGoal(goal: com.example.financeapp.data.local.SavingsGoal) = viewModelScope.launch { goalsStore.upsert(goal) }
+    fun deleteGoal(id: String) = viewModelScope.launch { goalsStore.delete(id) }
+    fun contribute(id: String, amount: Long) = viewModelScope.launch { goalsStore.contribute(id, amount) }
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -55,8 +81,13 @@ class DashboardViewModel @Inject constructor(
             _uiState.update { it.copy(isRefreshing = userRefresh, error = null) }
             val (year, month) = _uiState.value.run { currentYear to currentMonth }
             try {
+                runCatching { goalsStore.sync() }
                 val data = getDashboardDataUseCase(year, month)
-                val recurring = runCatching { getRecurringStatus() }.getOrNull()?.let { list ->
+                val recurringList = runCatching { getRecurringStatus() }.getOrNull()
+                val salary = recurringList?.any { r ->
+                    SALARY.containsMatchIn(r.item.name) || SALARY.containsMatchIn(r.item.categories?.name.orEmpty())
+                }
+                val recurring = recurringList?.let { list ->
                     RecurringSummary(
                         total = list.size,
                         paid = list.count { it.status.state == PayState.PAGADO },
@@ -69,6 +100,7 @@ class DashboardViewModel @Inject constructor(
                         isLoading = false, isRefreshing = false,
                         summary = data.summary, budgetStatus = data.budgetStatus,
                         recurring = recurring ?: it.recurring,
+                        hasSalary = salary ?: it.hasSalary ?: false,
                     )
                 }
             } catch (e: Exception) {
@@ -87,3 +119,5 @@ class DashboardViewModel @Inject constructor(
         load()
     }
 }
+
+private val SALARY = Regex("sueldo|salario|remunera|honorario", RegexOption.IGNORE_CASE)

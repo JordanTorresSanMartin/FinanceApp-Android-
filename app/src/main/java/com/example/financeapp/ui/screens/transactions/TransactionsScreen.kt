@@ -227,6 +227,7 @@ fun TransactionsScreen(
         // ── Footer totals ──
         Row(
             modifier = Modifier
+                .padding(bottom = com.example.financeapp.ui.components.navBarInset())
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(horizontal = 20.dp)

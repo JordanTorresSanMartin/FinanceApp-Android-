@@ -3,11 +3,10 @@ package com.example.financeapp.data.local
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.auth.Auth
-import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,14 +58,9 @@ class TrackingStore @Inject constructor(
 
     // "" = desde siempre; la clave presente marca que ya se configuró. Sin red, queda local.
     private suspend fun push(start: YearMonth?, initialBalance: Long) {
-        runCatching {
-            auth.updateUser {
-                data = buildJsonObject {
-                    put(META_START, start?.toString() ?: "")
-                    put(META_INITIAL, initialBalance)
-                }
-            }
-        }
+        auth.mergeUserMetadata(
+            mapOf(META_START to JsonPrimitive(start?.toString() ?: ""), META_INITIAL to JsonPrimitive(initialBalance)),
+        )
     }
 
     private companion object {

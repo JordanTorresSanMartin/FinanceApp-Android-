@@ -32,7 +32,7 @@ import com.example.financeapp.domain.InstallmentPlan
 import com.example.financeapp.domain.byDueDay
 import com.example.financeapp.domain.paidToday
 import com.example.financeapp.domain.status
-import com.example.financeapp.util.formatMoneyCLP
+import com.example.financeapp.util.formatMoneyRaw
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -123,7 +123,7 @@ private fun InstallmentsContent(plans: List<InstallmentPlan>, today: LocalDate) 
                     d = d,
                     title = "Mis cuotas · $paidMonth/${active.size} este mes$more",
                     shortTitle = "$paidMonth/${active.size} este mes$more",
-                    value = "Quedan ${formatMoneyCLP(active.sumOf { it.remainingAmount }.toDouble())}",
+                    value = "Quedan ${formatMoneyRaw(active.sumOf { it.remainingAmount }.toDouble())}",
                     open = open,
                     button = R.drawable.ic_widget_add,
                     buttonLabel = "Abrir la app para agregar o editar cuotas",
@@ -164,8 +164,8 @@ private fun planAction(plan: InstallmentPlan, today: LocalDate): Triple<PillKind
 private fun PlanCard(d: Dims, plan: InstallmentPlan, today: LocalDate) {
     val st = plan.status(today)
     val tone = toneOf(plan, today)
-    val status = if (st.state == CuotaState.PAGADA_MES) "Quedan ${plan.remaining} · ${formatMoneyCLP(plan.remainingAmount.toDouble())}"
-    else "${st.label} · ${formatMoneyCLP(plan.amount.toDouble())}"
+    val status = if (st.state == CuotaState.PAGADA_MES) "Quedan ${plan.remaining} · ${formatMoneyRaw(plan.remainingAmount.toDouble())}"
+    else "${st.label} · ${formatMoneyRaw(plan.amount.toDouble())}"
     val (kind, label, action) = planAction(plan, today)
     ItemCard(
         d = d,

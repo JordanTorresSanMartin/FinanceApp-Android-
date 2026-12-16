@@ -27,6 +27,8 @@ interface FinanceRepository {
     /** Descripción normalizada → categoría más reciente (para sugerir al anotar). */
     suspend fun getCategoryHistory(): Map<String, String>
     suspend fun getTransactionsByMonth(year: Int, month: Int): List<Transaction>
+    /** Movimientos entre [from] y [to] (ambos incluidos), para análisis y exportar. */
+    suspend fun getTransactionsBetween(from: LocalDate, to: LocalDate): List<Transaction>
     suspend fun getTransactionById(id: String): Transaction?
     suspend fun insertTransaction(
         date: LocalDate, description: String, categoryId: String?,

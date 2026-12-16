@@ -18,11 +18,25 @@ private val esES: Locale = Locale.forLanguageTag("es-ES")
 
 private val clpFormat: NumberFormat = NumberFormat.getIntegerInstance(esCL)
 
-/** "$1.500" / "-$1.500" — redondea y agrega separador de miles. */
-fun formatMoneyCLP(amount: Double): String {
+/**
+ * "$1.500" / "-$1.500" — redondea y agrega separador de miles. Es el formato de las pantallas:
+ * con el modo privacidad activo muestra "$ •••••". Notificaciones, widgets y textos del análisis
+ * usan [formatMoneyRaw].
+ */
+fun formatMoneyCLP(amount: Double): String =
+    if (PrivacyMode.enabled) MASKED else formatMoneyRaw(amount)
+
+/** "$1.500" siempre visible (no depende del modo privacidad). */
+fun formatMoneyRaw(amount: Double): String {
     val rounded = amount.roundToLong()
     return (if (rounded < 0) "-$" else "$") + clpFormat.format(abs(rounded))
 }
+
+const val MASKED = "$ •••••"
+
+/** Frases ya armadas (análisis, metas): con el modo privacidad, sus montos también se ocultan. */
+fun privacyText(text: String): String =
+    if (PrivacyMode.enabled) text.replace(Regex("-?\\$\\s?\\d[\\d.]*"), MASKED) else text
 
 /** "1.500" — solo dígitos agrupados con separador de miles (campos de monto). */
 fun groupThousands(digits: String): String {
@@ -30,8 +44,11 @@ fun groupThousands(digits: String): String {
     return if (d.isEmpty()) "" else clpFormat.format(d.toLong())
 }
 
-/** "1k" / "1.5M" — abreviado, usado en tablas y forecast. */
-fun formatK(amount: Double): String {
+/** "1k" / "1.5M" — abreviado, usado en tablas y forecast (respeta el modo privacidad). */
+fun formatK(amount: Double): String = if (PrivacyMode.enabled) "$•••" else formatKRaw(amount)
+
+/** "1k" siempre visible (notificaciones y widgets). */
+fun formatKRaw(amount: Double): String {
     val n = abs(amount)
     val sign = if (amount < 0) "-" else ""
     return sign + when {

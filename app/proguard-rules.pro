@@ -34,3 +34,8 @@
 # WorkManager (aviso en vivo de pagos): Room crea WorkDatabase_Impl por reflexión.
 # Sin esto, R8 borra su constructor y la app se cae al abrir en release.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# ML Kit (lector de boletas e IA local) crea sus "Registrar" por reflexión con el constructor vacío.
+# Sin esto, R8 lo borra: la lectura de texto falla y Gemini Nano aparece como no disponible.
+-keep class com.google.mlkit.**Registrar { <init>(); }
+-keep class com.google.android.gms.internal.mlkit_**.**Registrar { <init>(); }
