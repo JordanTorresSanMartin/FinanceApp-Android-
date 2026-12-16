@@ -1,5 +1,6 @@
 package com.example.financeapp.ui.navigation
 
+import com.example.financeapp.ui.components.CenteredContent
 import com.example.financeapp.ui.components.EmphasizedDecelerate
 
 import androidx.compose.animation.core.tween
@@ -81,7 +82,7 @@ fun FinanceNavHost(
         popExitTransition = { fadeOut(tween(150)) + slideOutHorizontally(tween(300)) { it / 5 } },
     ) {
         navigation<NavRoute.AuthGraph>(startDestination = NavRoute.Login) {
-            composable<NavRoute.Login> { LoginScreen() }
+            composable<NavRoute.Login> { CenteredContent { LoginScreen() } }
         }
 
         composable<NavRoute.MainGraph> {
@@ -95,13 +96,13 @@ fun FinanceNavHost(
 
         composable<NavRoute.NewTransaction> { entry ->
             val route = entry.toRoute<NavRoute.NewTransaction>()
-            NewTransactionScreen(initialType = route.type, onBack = { nav.popBackStack() })
+            CenteredContent { NewTransactionScreen(initialType = route.type, onBack = { nav.popBackStack() }) }
         }
         composable<NavRoute.EditTransaction> { entry ->
             val route = entry.toRoute<NavRoute.EditTransaction>()
-            EditTransactionScreen(transactionId = route.id, onBack = { nav.popBackStack() })
+            CenteredContent { EditTransactionScreen(transactionId = route.id, onBack = { nav.popBackStack() }) }
         }
-        composable<NavRoute.Analytics> { AnalyticsScreen(onBack = { nav.popBackStack() }) }
-        composable<NavRoute.Upcoming> { UpcomingScreen(onBack = { nav.popBackStack() }) }
+        composable<NavRoute.Analytics> { CenteredContent { AnalyticsScreen(onBack = { nav.popBackStack() }) } }
+        composable<NavRoute.Upcoming> { CenteredContent { UpcomingScreen(onBack = { nav.popBackStack() }) } }
     }
 }

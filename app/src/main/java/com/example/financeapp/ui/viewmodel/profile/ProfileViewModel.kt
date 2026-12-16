@@ -45,8 +45,10 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun saveTracking(start: java.time.YearMonth?, initial: Long) {
-        tracking.save(start, initial)
-        com.example.financeapp.util.DataVersion.bump() // el inicio recalcula el saldo al volver
+        viewModelScope.launch {
+            tracking.save(start, initial)
+            com.example.financeapp.util.DataVersion.bump() // el inicio recalcula el saldo al volver
+        }
     }
 
     val uiState: ProfileUiState = repository.currentUserEmail().orEmpty().let { email ->

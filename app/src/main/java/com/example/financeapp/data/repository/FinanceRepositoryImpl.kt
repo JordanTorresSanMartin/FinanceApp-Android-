@@ -61,6 +61,7 @@ class FinanceRepositoryImpl @Inject constructor(
                 y < year || (y == year && m <= month)
             }.sortedWith(compareBy({ it.year ?: 0 }, { it.month ?: 0 }))
             val target = java.time.YearMonth.of(year, month)
+            tracking.sync() // el inicio vive en la cuenta: la tablet ve el mismo que el teléfono
             val start = tracking.start
             // Con fecha de inicio, un mes sin movimientos igual muestra el saldo inicial.
             if (upTo.isEmpty() && (start == null || target.isBefore(start))) return@withContext null

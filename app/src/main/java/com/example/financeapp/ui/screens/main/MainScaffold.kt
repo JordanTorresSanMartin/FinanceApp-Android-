@@ -9,8 +9,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.unit.dp
+import com.example.financeapp.ui.components.CenteredContent
+import com.example.financeapp.ui.components.isWideScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.AccountCircle
@@ -67,12 +77,46 @@ fun MainScaffold(
         BottomNavItem("Perfil", Icons.Filled.AccountCircle, NavRoute.Profile),
     )
 
+    val isSelected = { item: BottomNavItem -> currentDestination?.hierarchy?.any { it.hasRoute(item.route::class) } == true }
+    val onSelect = { item: BottomNavItem -> haptics?.selection(); navController.navigateToTab(item.route) }
+
+    // Tablet: barra lateral a la izquierda y contenido en columna centrada.
+    if (isWideScreen()) {
+        Row(Modifier.fillMaxSize()) {
+            NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxHeight(),
+            ) {
+                Spacer(Modifier.weight(1f))
+                items.forEach { item ->
+                    NavigationRailItem(
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                        selected = isSelected(item),
+                        onClick = { onSelect(item) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            CenteredContent(Modifier.weight(1f)) {
+                MainTabsHost(navController, Modifier.fillMaxSize(), onNavigateToNewTransaction, onNavigateToEditTransaction)
+            }
+        }
+        return
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 items.forEach { item ->
-                    val selected = currentDestination?.hierarchy?.any { it.hasRoute(item.route::class) } == true
+                    val selected = isSelected(item)
                     NavigationBarItem(
                         icon = { Icon(item.icon, contentDescription = item.label) },
                         label = {
@@ -85,7 +129,7 @@ fun MainScaffold(
                             )
                         },
                         selected = selected,
-                        onClick = { haptics?.selection(); navController.navigateToTab(item.route) },
+                        onClick = { onSelect(item) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -98,10 +142,21 @@ fun MainScaffold(
             }
         },
     ) { innerPadding ->
+        MainTabsHost(navController, Modifier.padding(innerPadding), onNavigateToNewTransaction, onNavigateToEditTransaction)
+    }
+}
+
+@Composable
+private fun MainTabsHost(
+    navController: androidx.navigation.NavHostController,
+    modifier: Modifier,
+    onNavigateToNewTransaction: (String) -> Unit,
+    onNavigateToEditTransaction: (String) -> Unit,
+) {
         NavHost(
             navController = navController,
             startDestination = NavRoute.Dashboard,
-            modifier = Modifier.padding(innerPadding),
+            modifier = modifier,
             // Material "fade through" para pestañas: sale rápido, entra con fundido y leve escala.
             enterTransition = { fadeIn(tween(220, delayMillis = 90)) + scaleIn(tween(220, delayMillis = 90), initialScale = 0.96f) },
             exitTransition = { fadeOut(tween(90)) },
@@ -126,7 +181,6 @@ fun MainScaffold(
             composable<NavRoute.AnalysisHub> { AnalysisHub() }
             composable<NavRoute.Profile> { ProfileScreen() }
         }
-    }
 }
 
 /** Cambiar de pestaña conservando el estado de cada una (scroll, mes elegido…). */
